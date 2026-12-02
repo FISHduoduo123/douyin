@@ -1,0 +1,14 @@
+# 只把补丁包插件目录纳入版本库
+/*
+!/plugin-patches/
+!/.gitignore
+
+# 临时开发产物（仅作排除保险，上一行已挡掉所有非补丁目录）
+_asar_out/
+_asar_tool.mjs
+dump-cookies.mjs
+probe-*.mjs
+dutyfish.jsonl
+set-browser-cookies.mjs
+test-meme-reply.mjs
+docs/
