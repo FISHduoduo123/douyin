@@ -4097,7 +4097,7 @@ let transientRetries = 0
         const gmsgs = Array.isArray(j.messages) ? j.messages : []
         // 浏览器路径没有时间戳 ⇒ 以「seen 数组」判新（内容 + 发送者）
         // ⭐ 群里头像全在左半边 ⇒ 发送者全归 unknown ⇒ 判新只能按「没见过的文本」算，
-        //    them/unknown 都算数（自己的发言也会进来 —— 群转达词里已写明默认不回）
+        //    them/unknown 都算数（自己的发言也会进来 —— 群转达词里已写明：回话走私聊发言人、别往群里发）
         const seen = pState.seen || []
         const fresh = gmsgs.filter((m) => m.from !== 'me' && !seen.includes(String(m.text || '').slice(0, 160)))
         if (!pState.primed) {
@@ -4113,16 +4113,17 @@ let transientRetries = 0
         }
         cwState.notified += fresh.length
         chatWatchLog(`新消息 ${fresh.length} 条（群「${nick}」）：${String(fresh[0].text || '').slice(0, 60)}`)
-        // 转达给值班 —— 群里的话都是素材，值班自己判断要不要回（回群用 douyin_dm --to 群名，跟私信一样可正常回）
+        // 转达给值班 —— 群里的话都是素材，值班自己判断要不要回（⚠️ 网页端发群手机端收不到，所以回话走**私聊发言人**，不用 douyin_dm --to 群名）
         // ⭐ 2026-11-12（收衍生仓库 fish.11）：sender（fiber 挖到的发言人昵称）随消息带出，
         //    转达时能说「谁说的」—— 群消息的 from 全是 unknown（头像全在左半边），sender 是唯一署名。
         const gtext = [
           `【抖音群聊·自动转达】群「${nick}」来了 ${fresh.length} 条新消息：`,
           ...fresh.slice(-5).map((m) => `- ${String(m.sender || '').trim() ? `${String(m.sender).trim()}：` : ''}${String(m.text || '').slice(0, 100)}`),
-          `（这是群聊，**跟普通私信一样可以正常回复**——群里有人 @小鱼 或明确在跟鱼说话、或你判断气氛合适，就正常回话；`,
-          `⛔ 不用再限制哪些能回哪些不能回：群里说话**默认就可以接**；`,
-          `✅ 回这个群：用 douyin_dm --to "${nick}" --text "..."（群没有 sec_uid，靠群名发——不要用 --to-id）；`,
-          `如果对方其实是想单独聊，也可以私聊回那个人；保持小鱼的自然语气就好。）`,
+          `（这是群聊——你看群、判断都照常，但要回话时请**私聊群里那个人**，别往群里回；`,
+          `⛔ **绝对不要用 douyin_dm --to 群名 往群里发任何东西**——网页端发群手机端收不到（只能网页自己看到），白发；`,
+          `✅ 要回：私聊说话的那个人，用 douyin_dm --to "发言人的昵称" --text "..."（转达的消息里 sender 字段就是发言人昵称；`,
+          `   对方很可能不在「私信发给谁」里，用昵称直接私聊（im-send 会按昵称找会话），拿不到就简短带一句、别硬发）；`,
+          `如果群里没人明确在跟鱼说话、或不值得回，就自然一句带过不打扰；保持小鱼自然语气就好。）`,
         ].join('\n')
         try {
           const w = cfg.chatWatchTarget === 'duty' ? await deliverToDutyFish(gtext) : await tryDeliverToSession(gtext)
