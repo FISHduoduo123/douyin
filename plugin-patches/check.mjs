@@ -19,7 +19,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const APPLY = process.argv.includes('--apply')
 
 const PATCHES = [
-  { rel: 'index.js', note: 'BROWSER_SCRIPTS+im-sticker/im-image / sendSticker+sendImage 接线 / schema 加 stickerReply+memeRequired+memeSource+memeEvery / chat-watch uid-map+浏览器回退 + wakeText 表情包节奏 + restartDutySession + POST /chat/watch/restart + 拉起前 unarchiveSession 摘除归档（防 blocked）+ HTTP 快路径 status8/cookie 失败自动退浏览器读' },
+  { rel: 'index.js', note: 'BROWSER_SCRIPTS+im-sticker/im-image / sendSticker+sendImage 接线 / schema 加 stickerReply+memeRequired+memeSource+memeEvery / chat-watch uid-map+浏览器回退 + wakeText 表情包节奏 + restartDutySession + POST /chat/watch/restart + 拉起前 unarchiveSession 摘除归档（防 blocked）+ HTTP 快路径 status8/cookie 失败自动退浏览器读 /chat/fix 浏览器兜底 + 群聊放开：群转达默认可回（douyin_dm --to 群名）' },
   { rel: 'client.js', note: '面板加「重新启动值班会话」按钮（jpost /chat/watch/restart，点掉 blocked 的值班小鱼会话让下条私信全新拉起）' },
   { rel: join('lib', 'dm-reply.mjs'), note: 'MENTION_RULES(@丽丽) + sticker 动作解码与发送 + pickMemeFile 图库选图 + meme 必做项 prompt + memeEvery 计数节奏（每 N 条回复配一张）' },
   { rel: join('tools', 'im-send.mjs'), note: 'helper export + 直接运行保护（im-sticker/im-image 复用）' },

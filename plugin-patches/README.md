@@ -37,7 +37,7 @@ plugin-patches/
 
 | 类型 | 文件 | 做了什么 |
 | --- | --- | --- |
-| 🐛 修复 | `files/index.js` | ① `uid-map.json` 缓存 + 1v1 浏览器回退（`profile/other` 被风控时用 `im-send.mjs --read` 兜底）；② 分享卡片回读/发理由优先 `--to-id`，避免按昵称开错同名会话误判 `verified`；③ `dutySessionUnarchive()`——拉起/重启值班会话前先 `workspaceRegistry.unarchiveSession('douyin-duty-fish-v2')`（归档名单残留该 id 会导致每轮 `turn/end blocked`、模型一次都不请求）；④ **HTTP 快路径 `status_code 8` / cookie／登录类失败自动退浏览器读**（新账号 IM 快路径不认会话时不再干等重试）；⑤ 「检查并修复聊天」`/chat/fix` 同样加浏览器兜底，不再误报「需要重新扫码」 |
+| 🐛 修复 | `files/index.js` | ① `uid-map.json` 缓存 + 1v1 浏览器回退（`profile/other` 被风控时用 `im-send.mjs --read` 兜底）；② 分享卡片回读/发理由优先 `--to-id`，避免按昵称开错同名会话误判 `verified`；③ `dutySessionUnarchive()`——拉起/重启值班会话前先 `workspaceRegistry.unarchiveSession('douyin-duty-fish-v2')`（归档名单残留该 id 会导致每轮 `turn/end blocked`、模型一次都不请求）；④ **HTTP 快路径 `status_code 8` / cookie／登录类失败自动退浏览器读**（新账号 IM 快路径不认会话时不再干等重试）；⑤ 「检查并修复聊天」`/chat/fix` 同样加浏览器兜底，不再误报「需要重新扫码」；⑥ **群聊放开**：群转达词从「默认不要回/绝对不要往群里发」改为「跟普通私信一样可正常回」，提示值班用 `douyin_dm --to "<群名>"` 回群 |
 | 🐛 修复 | `files/lib/dm-reply.mjs` | ① `MENTION_RULES`：对方消息以「我是丽丽」开头 ⇒ 回复正文加 `@丽丽 `；② 空正文不加 @；③ sticker-only 时正文可为空（不发空文字） |
 | 🐛 修复 | `files/tools/comment-mention-ui.mjs` | 评论区真 @：弹层行单次 CDP click 改成页面内 `mousedown/mouseup/click` 三件套，并校验编辑器出现 `douyin_mention_word` 实体——插不进就中止，不再发布无真 @ 的纯文本 `@昵称` |
 | 🐛 修复 | `files/tools/card-share.mjs` | 分享卡片「sent 误报」：分享按钮改页面内三件套点击；回读不再硬编码 `sent:true`——切到 /chat 打开**目标会话**，在「我发的」里找到 `awe=800` 且 `item===aweme_id` 的卡片才报 sent（修复「只收到理由、没收到卡片」） |
