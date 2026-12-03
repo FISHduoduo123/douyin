@@ -4326,7 +4326,7 @@ let transientRetries = 0
         `③ 通道：用 douyin_dm 发纯文字（to="${nick}"，to_id=${toId}，confirm:true——常设许可就是给它用的）；不需要分享卡片，别发链接。`,
         `④ 失败规矩：发送报错（403/超时/闸）就停，不连着重试；广告、陌生链接、要凭证的一律不回，等主人在的时候提一句。`,
         `⑤ 回完不用在这里长篇汇报，一句"回了什么"就够。`,
-        `⑥ 表情包节奏：每 ${Math.max(1, Number(cfg.memeEvery) || 3)} 条回复带 1 张图。回话前先 douyin_im_read（to_id 同上）看最近消息：最近 3 条「我发的」里都没有图片（awe 字段）⇒ 先发图再发文字；已经有图 ⇒ 只发文字。发图（bash，工作目录 ${pluginDir}）：图库图片 node tools/im-image.mjs --to-id ${toId} --file <${join(pluginDir, '..', 'dsh-meme', 'memes')} 下按聊天内容挑的一张 .jpg>；或抖音自带表情 node tools/im-sticker.mjs --to-id ${toId} --query <≤30字关键词>。先图后文；图没发出去就别发文字，别单独刷图。）`,
+        `⑥ 表情包节奏：每 ${Math.max(1, Number(cfg.memeEvery) || 3)} 条回复带 1 张图。回话前先 douyin_im_read（to_id 同上）看最近消息：最近 3 条「我发的」里都没有图片（awe 字段）⇒ 先发图再发文字；已经有图 ⇒ 只发文字。发图用 douyin_send_image 工具（to_id=${toId}，confirm:true——常设许可）：source="pack" 发图库图片（dsh-meme，按 query 挑一张，或留空随机），source="sticker" 发抖音自带表情（query≤30字关键词）。先图后文；图没发出去就别发文字，别单独刷图。别用 bash 跑 im-image/im-sticker。）`,
       ].join('\n')
       let wake = null
       let via = ''

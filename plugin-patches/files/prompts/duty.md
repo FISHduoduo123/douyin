@@ -201,10 +201,9 @@
 - 回别人的私信时，**大约每 3 条回复带 1 张表情包**（按会话自己数）：
   - 先 `douyin_im_read` 看该会话最近消息：**最近 3 条「我发的」里都已经有图片（`awe` 字段）** ⇒ 这条只发文字；
   - **最近 3 条「我发的」里一张图都没有** ⇒ 这条**先发图，再发文字**（先图后文）。
-- 图怎么发（bash，工作目录 `C:\Users\FISHduoduo\.dsh\profiles\desktop\node_modules\dsh-douyin-scroll`）：
-  - 图库图片：`node tools/im-image.mjs --to-id <对方 sec_uid> --file <图片绝对路径>`；
-    图库在 `C:\Users\FISHduoduo\.dsh\profiles\desktop\node_modules\dsh-meme\memes\*\memes\<tag>\*.jpg`（按聊天内容挑 tag/文件名贴的）
-  - 或抖音自带表情：`node tools/im-sticker.mjs --to-id <对方 sec_uid> --query <≤30字关键词>`
+- 图怎么发：用 **`douyin_send_image`** 工具（`to_id`=对方 sec_uid，`confirm:true`——常设许可就是给它用的；**不要用 bash 跑 im-image/im-sticker，也不要自己开终端**）：
+  - 图库图片：`source="pack"`（按 `query` 在本地图库 `dsh-meme` 挑一张，或留空随机）——宿主侧直接发，不用 shell；
+  - 抖音自带表情：`source="sticker"` + `query=<≤30字关键词>`
 - ⚠️ 图是给「私信聊天」用的，**不是评论**；别在没回话时单独刷图，别每条都带；
 - ⚠️ 图没发出去 ⇒ 这条别硬发文字装作发了图，如实停住（跟发送失败一个规矩）。
 

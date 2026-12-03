@@ -19,7 +19,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const APPLY = process.argv.includes('--apply')
 
 const PATCHES = [
-  { rel: 'index.js', note: 'BROWSER_SCRIPTS+im-sticker/im-image / sendSticker+sendImage 接线 / schema 加 stickerReply+memeRequired+memeSource+memeEvery / chat-watch uid-map+浏览器回退 + wakeText 表情包节奏 + restartDutySession + POST /chat/watch/restart + 拉起前 unarchiveSession 摘除归档（防 blocked）+ HTTP 快路径 status8/cookie 失败自动退浏览器读 /chat/fix 浏览器兜底 + 群转达回话走私聊发言人（勿发群：网页端发群手机收不到）+ schema 加 replyComments/replyPerRun（评论区自动回评：值班轮先 douyin_at_me 再 douyin_comment_reply mode:api，每轮最多 replyPerRun 条）+ 自动评论解耦 mentionName（mentionName 空时发普通评论、有则 @mentionName 开头）' },
+  { rel: 'index.js', note: 'BROWSER_SCRIPTS+im-sticker/im-image / sendSticker+sendImage 接线 / schema 加 stickerReply+memeRequired+memeSource+memeEvery / chat-watch uid-map+浏览器回退 + wakeText 表情包节奏（发图改 douyin_send_image 工具，不 bash）+ restartDutySession + POST /chat/watch/restart + 拉起前 unarchiveSession 摘除归档（防 blocked）+ HTTP 快路径 status8/cookie 失败自动退浏览器读 /chat/fix 浏览器兜底 + 群转达回话走私聊发言人（勿发群：网页端发群手机收不到）+ schema 加 replyComments/replyPerRun（评论区自动回评：值班轮先 douyin_at_me 再 douyin_comment_reply mode:api，每轮最多 replyPerRun 条）+ 自动评论解耦 mentionName（mentionName 空时发普通评论、有则 @mentionName 开头）' },
   { rel: 'client.js', note: '面板加「重新启动值班会话」按钮（jpost /chat/watch/restart，点掉 blocked 的值班小鱼会话让下条私信全新拉起）' },
   { rel: join('lib', 'dm-reply.mjs'), note: 'MENTION_RULES(@丽丽) + sticker 动作解码与发送 + pickMemeFile 图库选图 + meme 必做项 prompt + memeEvery 计数节奏（每 N 条回复配一张）' },
   { rel: join('tools', 'im-send.mjs'), note: 'helper export + 直接运行保护（im-sticker/im-image 复用）' },
@@ -28,7 +28,8 @@ const PATCHES = [
   { rel: join('tools', 'im-http.py'), note: '--peer-uid 跳过被风控的 profile/other 反查' },
   { rel: join('tools', 'comment-mention-ui.mjs'), note: '@ 弹层行改 mousedown/mouseup/click 三件套 + mention token 校验（插不进就中止不发纯文本 @）' },
   { rel: join('tools', 'card-share.mjs'), note: '分享按钮改页面内三件套点击 + 回读开目标会话核对 awe=800 且 item===aweme_id，sent 不再硬编码 true' },
-  { rel: join('prompts', 'duty.md'), note: '值班章程加「私信回话表情包节奏」（每 3 条回复带 1 张，先图后文；im-image/im-sticker 命令）' },
+  { rel: join('tools', 'mcp-server.mjs'), note: '加 douyin_send_image MCP 工具（source=pack 图库图片 / sticker 抖音自带表情，宿主侧发、无需 shell；值班小鱼发图走它不自己开终端）' },
+  { rel: join('prompts', 'duty.md'), note: '值班章程加「私信回话表情包节奏」（每 3 条回复带 1 张，先图后文；发图改用 douyin_send_image 工具，不 bash 跑 im-image/im-sticker）' },
 ]
 
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 16)
