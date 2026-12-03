@@ -103,9 +103,12 @@ export function pickMemeFile({ pluginDir, query = '', text = '' } = {}) {
     }
   }
   if (!files.length) return null
+  // 抖音图片消息对 GIF 不稳定（实测 .gif 发出去 0 张、.jpg 正常）—— 有非 GIF 时优先用非 GIF
+  const nonGif = files.filter((f) => !/\\.gif$/i.test(f.file))
+  const pool = nonGif.length ? nonGif : files
   if (tokens.length) {
     let best = null, bestScore = 0
-    for (const f of files) {
+    for (const f of pool) {
       const hay = `${f.tag} ${f.name}`.toLowerCase()
       let score = 0
       for (const t of tokens) if (hay.includes(t)) score += f.tag.toLowerCase().includes(t) ? 3 : 2
@@ -113,7 +116,7 @@ export function pickMemeFile({ pluginDir, query = '', text = '' } = {}) {
     }
     if (best) return best.file
   }
-  return files[Math.floor(Math.random() * files.length)].file
+  return pool[Math.floor(Math.random() * pool.length)].file
 }
 
 /** Match the existing duty persona priority and identity badges, without arbitrary outside paths. */

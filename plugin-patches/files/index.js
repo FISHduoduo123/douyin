@@ -47,7 +47,7 @@ import { ALL_DAYS, autoEnabled, scheduleDays, scheduledWindows, schedulePatchErr
 import { beginRound, readRecord, writeRecord, recordEvent, finishRound, submitRoundResult,
   recommendationCounts, dayRecommendations, roundIsBusy, safeLog } from './lib/run-record.mjs'
 import { createCommentSender } from './lib/comment-send.mjs'
-import { createDmReplyService, generateDmReply, loadReplyPersona } from './lib/dm-reply.mjs'
+import { createDmReplyService, generateDmReply, loadReplyPersona, pickMemeFile } from './lib/dm-reply.mjs'
 import { createCommentAiReplyService, createCommentEvidenceCache, generateCommentReply } from './lib/comment-ai-reply.mjs'
 import { setupFiles, probeImports, PY_IMPORT_PROBE, PY_PACKAGES } from './lib/setup-health.mjs'
 import { ensureUv } from './lib/uvfetch.mjs'
@@ -1604,6 +1604,63 @@ export function apply(ctx, config) {
           web_url: x.web_url,
         })),
       }
+    },
+  })
+
+  tool({
+    name: 'douyin_send_image',
+    description: '⭐（值班小鱼发表情包专用）通过**无头 Chrome**把一张表情图发给指定抖音好友——'
+      + '本地 dsh-meme 图库图片用 source="pack"（按 query 挑或随机），抖音自带表情用 source="sticker"（query ≤30字关键词）。'
+      + '宿主直接发，不需要 bash、不需要自己开终端（workspace-write 沙箱没有 shell 也能发）。'
+      + '🔴 先图后文：这轮配了图就先调这个发图，再发文字；图没发出去就别发文字、也别单独刷图。'
+      + '🔴 confirm:true 是常设许可，值班鱼可直接传。',
+    parameters: {
+      to: { type: 'string', description: '发给谁（抖音昵称，只用于显示）；留空用配置 dmTo' },
+      to_id: { type: 'string', description: '⭐ 发给谁：**稳定 id**（sec_uid 或 uid）；重名时必须给这个' },
+      source: { type: 'string', enum: ['pack', 'sticker'], description: '素材：pack=本地 dsh-meme 图库图片（默认）；sticker=抖音自带表情' },
+      query: { type: 'string', description: 'pack：图库关键词（可选，按 tag/文件名匹配）；sticker：必填，≤30 字表情关键词' },
+      dry: { type: 'boolean', description: '只验证通道不真发（默认 false）' },
+      confirm: { type: 'boolean', description: '🔴 必须传给 true 才真发（值班鱼常设许可已给）' },
+    },
+    async execute(args = {}) {
+      const prim = dmPrimary()
+      const to = String(args.to || (args.to_id ? '' : prim.nick) || '').trim()
+      const toId = String(args.to_id || (args.to ? '' : prim.sec_uid) || '').trim()
+      if (!to && !toId) return { ok: false, error: '不知道发给谁', hint: '传 to / to_id，或在设置里填「私信发给谁」+「稳定 ID」' }
+      const source = String(args.source || 'pack').trim()
+      if (source !== 'pack' && source !== 'sticker') return { ok: false, error: 'source 只支持 pack / sticker' }
+      const query = String(args.query || '').trim()
+      if (source === 'sticker' && !query) return { ok: false, error: 'sticker 素材需要 query（≤30 字表情关键词）' }
+      if (source === 'pack' && query.length > 30) return { ok: false, error: 'query 超过 30 字' }
+      if (args.confirm !== true) {
+        return {
+          ok: true, sent: false, needsConfirm: true, to, to_id: toId || undefined,
+          note: '没发送 —— 值班鱼记得这次是常设许可，直接带 confirm:true 再调一次就好',
+        }
+      }
+      let argv = []
+      if (to) argv.push('--to', to)
+      if (toId) argv.push('--to-id', toId)
+      if (args.dry) argv.push('--dry')
+      let script = ''
+      if (source === 'pack') {
+        // 本地图库挑一张：按 query 匹配 tag/文件名，未命中随机
+        let file = ''
+        try {
+          if (typeof pickMemeFile === 'function') file = pickMemeFile({ pluginDir, query, text: '' })
+        } catch { /* 拿不到就随机逻辑由 im-image 内部兜底 */ }
+        if (!file) return { ok: false, error: '图库里没挑到可用图片', hint: '确认 dsh-meme 插件图库存在（node_modules/dsh-meme/memes 或 ~/.dsh/meme-packs）' }
+        script = 'im-image.mjs'
+        argv.push('--file', file)
+      } else {
+        script = 'im-sticker.mjs'
+        argv.push('--query', query)
+      }
+      const r = await runNodeTool(script, argv, { timeout: 240_000 })
+      const res = pickJson(r.stdout)
+      if (!res) return { ok: false, error: '发送器没返回可解析结果', stdout: r.stdout.slice(0, 400), stderr: r.stderr.slice(0, 400) }
+      if (res.sent) log(`sticker-img -> ${res.to || to}${res.to_sec_uid ? ' (' + res.to_sec_uid + ')' : ''}: 已发送（${query || 'pack'}）`)
+      return res
     },
   })
 
