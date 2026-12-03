@@ -225,6 +225,10 @@ export const Config = !z ? undefined : z.object({
   memeEvery: z.natural().default(3).extra('volatile', true),
   /** ⭐ 抖音自带表情包回复开关（2026-11-29 加；进 schema 后才能被 clampPatch 保存 / normalize 读取，之前塞 config.json 会被丢） */
   stickerReply: z.boolean().default(true).extra('volatile', true),
+  /** ⭐ 评论区自动回评开关（2026-12-03 加）：开着时值班轮先读 douyin_at_me，回没回过的 @ / 回复评论的人（每轮最多 replyPerRun 条，按 duty.md 边界） */
+  replyComments: z.boolean().default(false).extra('volatile', true),
+  /** 每轮自动回评条数上限，1–10，默认 3 */
+  replyPerRun: z.natural().default(3).extra('volatile', true),
   /**
    * ⭐⭐ 2026-10-25 深夜 拆分：**桌宠不再是这个插件的配置项了。**
    *
@@ -405,6 +409,8 @@ export function apply(ctx, config) {
     chatWatch: false, chatWatchSec: 30, chatWatchTarget: 'lead',
     // ⭐ DEFAULTS / zod 必须同步：表情包必做项 + 素材来源 + 节奏 + sticker 开关
     memeRequired: false, memeSource: 'douyin', memeEvery: 3, stickerReply: true,
+    // ⭐ 评论区自动回评（2026-12-03）
+    replyComments: false, replyPerRun: 3,
     // ⭐ 2026-10-25 拆分：7 个 pet* 字段全部搬去 dsh-deskpet 了，这里只留"要不要喂状态给它"
     //    🔴 2026-10-26 主人：「联动桌宠选项暂时不要出现」⇒ 默认还是 true（不影响老用户），
     //       但**面板上先不显示这个开关**（见 client.js 的 HIDE_PET_LINK）。
@@ -504,6 +510,7 @@ export function apply(ctx, config) {
     if ('minComments' in p) p.minComments = Math.max(0, Math.min(Number(p.minComments) || 0, 1000))
     if ('commentPerRun' in p) p.commentPerRun = Math.max(0, Math.min(Number(p.commentPerRun) || 0, 20))
     if ('commentPerDay' in p) p.commentPerDay = Math.max(0, Math.min(Number(p.commentPerDay) || 0, 50))
+    if ('replyPerRun' in p) p.replyPerRun = Math.max(1, Math.min(Number(p.replyPerRun) || 3, 10))
     for (const [k, vals] of Object.entries(ENUMS)) {
       if (k in p) p[k] = vals.includes(String(p[k])) ? String(p[k]) : DEFAULTS[k]
     }
@@ -3168,7 +3175,7 @@ const TRANSIENT_RE = /请求被拦截|Illegal API invocation|unapproved channel|
     const already = countsToday().auto
     const left = round?.budget ?? (why === 'manual' ? Number(cfg.manualPerRun) || 3 : Math.max(0, quota - already))
     const roundDay = round?.day || dayKey()
-    const commentOn = Boolean(cfg.autoComment && cfg.mentionName && cfg.commentExecutor !== 'off')
+    const commentOn = Boolean(cfg.autoComment && cfg.commentExecutor !== 'off')
 
     /**
      * ⭐ 2026-11-12（Issue #21）：DSH 拿提示词的**第一句**当会话标题 —— 固定第一句
@@ -3261,7 +3268,11 @@ const TRANSIENT_RE = /请求被拦截|Illegal API invocation|unapproved channel|
           + `   ② 发完在报告里写一行「已发卡片：<视频ID>」`,
           (commentOn
             ? `📝 自动评论也开着：每轮最多 ${Number(cfg.commentPerRun) || 0} 条，每条 **≤120 字**，`
-              + `**正文必须以「@${cfg.mentionName} 」开头**。发前先调 \`douyin_comment_status\` 确认 allowed=true。`
+              + `${
+                  cfg.mentionName
+                    ? `**正文必须以「@${cfg.mentionName} 」开头**。`
+                    : `正文**不要写 @ 任何人**，就发一条正常评论（真实可读、别刷屏）。`
+                }发前先调 \`douyin_comment_status\` 确认 allowed=true。`
             : `📝 评论：默认不发。`),
           /**
            * ⭐⭐ 「在评论区 @ 你」—— 用户 2026-10-22 要求。
@@ -3303,6 +3314,22 @@ const TRANSIENT_RE = /请求被拦截|Illegal API invocation|unapproved channel|
                 + `   ⚠️ 只在**最值得的那一条**发，不要每条都发（会被当成刷屏）。`
             })()
             : `📝 「评论区 @ 提醒」：总闸关着，选了人也不 @，不要发这类评论。`),
+          /**
+           * ⭐⭐ 评论区自动回评（2026-12-03 主人令）：开着时，这一轮先把别人 @ 我 / 回复我的人给回了。
+           *    前提：autoSend 开着 + replyComments 开着。用 douyin_at_me 读，douyin_comment_reply（mode:api）回。
+           *    ⚠️ key：有 comment_id ⇒ **直接回复那条**，绝不自己写 @昵称 / 绝不发成新顶层评论。
+           */
+          (cfg.replyComments
+            ? `📬 **「回复评论区 @ 我 / 回复我的人」开着 —— 这是这一轮的重点任务**：\n`
+              + `   ① 先调 \`douyin_at_me\`（limit 10）读最近谁 @ 了我 / 回复了我的评论（kind 标「@ 了我」或「回复了我的评论」）。\n`
+              + `   ② 对每条**还没回过的**：能答清的提问、轻互动 → 调 \`douyin_comment_reply\`（mode:'api'，\n`
+              + `      参数 aweme_id / comment_id / root_comment_id / work_url / text，正文 ≤100 字，**别自己写 @昵称**，confirm:true）。\n`
+              + `      每轮最多回 ${Math.max(1, Number(cfg.replyPerRun) || 3)} 条，回够了就停。\n`
+              + `   ③ 边界：只回「能答清的提问 / 轻互动」；写代码 / 要承诺 / 引战 / 隐私 / 无关话题一律不回（跳过即可）。\n`
+              + `      同一个人同一个楼只回一次；别刷屏。\n`
+              + `   ④ 发完在报告里写一行「已回评论：<aweme_id>」。\n`
+              + `   ⑤ 若 douyin_at_me 报错（status 8 等）别再重试，报告里记一句即可。`
+            : `📬 评论区回评：关着，这一轮不主动回别人的评论；真要回也只按报告另记，不当主任务。`),
         ].filter(Boolean).join('\n'))
       + `\n⭐ 保底：不管发生什么，**报告至少留一行**（哪怕只写「本轮失败：原因是 X」），别让 out/ 空着。`
       + `\n最后用两三句话汇报你挑到了什么。`
