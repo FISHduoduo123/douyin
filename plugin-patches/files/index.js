@@ -1123,6 +1123,16 @@ export function apply(ctx, config) {
     if (v === undefined || v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return v
     try { return JSON.parse(JSON.stringify(v)) } catch { return String(v) }
   }
+  // ⭐ 模型偶尔丢参数/改名（V4.1-Flash 实测）：消息正文做别名兜底 —— 收 content/message/replyText/body/content_text
+  const argText = (a, keys = ['text', 'content', 'message', 'replyText', 'body', 'content_text', 'msg']) => {
+    for (const k of keys) {
+      const v = a?.[k]
+      if (typeof v === 'string' && v.trim()) return v.trim()
+      if (v && typeof v === 'object' && typeof v.text === 'string' && v.text.trim()) return v.text.trim()
+    }
+    if (typeof a === 'string' && a.trim()) return a.trim()
+    return ''
+  }
   const tool = (spec) => ctx.tools.register(defineTool({
     ...spec,
     output: textOutput,
@@ -1629,8 +1639,7 @@ export function apply(ctx, config) {
       if (!to && !toId) return { ok: false, error: '不知道发给谁', hint: '传 to / to_id，或在设置里填「私信发给谁」+「稳定 ID」' }
       const source = String(args.source || 'pack').trim()
       if (source !== 'pack' && source !== 'sticker') return { ok: false, error: 'source 只支持 pack / sticker' }
-      const query = String(args.query || '').trim()
-      if (source === 'sticker' && !query) return { ok: false, error: 'sticker 素材需要 query（≤30 字表情关键词）' }
+      const query = argText(args, ['query', 'text', 'keyword', 'name', 'keyword_text'])
       if (source === 'pack' && query.length > 30) return { ok: false, error: 'query 超过 30 字' }
       if (args.confirm !== true) {
         return {
@@ -1697,8 +1706,11 @@ export function apply(ctx, config) {
         if (r1.status !== 0) return { ok: false, error: '生成清单正文失败', stderr: r1.stderr.slice(0, 300) }
         file = join(stateDir, 'forward-msg.txt')
       }
-      const text = String(args.text || '').trim()
-      if (!file && !text) return { ok: false, error: '正文为空', hint: '传 text，或 from_list=true' }
+      const text = argText(args) || (args.from_list ? '' : '')
+      if (!file && !text) return {
+        ok: false, error: '正文为空',
+        hint: '你漏了 text 参数。正确调用示例：douyin_dm {"to":"对方昵称","text":"你想说的话","confirm":true}；text 里放正文，不能省。也可用 content/message/replyText/body 等同义 key 传正文。'
+      }
       // 🔴 用户闸：没经本人当场同意，只回草稿，绝不发出
       if (args.confirm !== true) {
         let draft = text
@@ -1756,7 +1768,7 @@ export function apply(ctx, config) {
       const to = String(args.to || (args.to_id ? '' : prim.nick) || '').trim()
       const toId = String(args.to_id || (args.to ? '' : prim.sec_uid) || '').trim()
       if (!to && !toId) return { ok: false, error: '不知道发给谁', hint: '传 to / to_id，或在设置里填「私信发给谁」+「稳定 ID」' }
-      const reasonText = String(args.reason || '').trim()
+      const reasonText = argText(args, ['reason', 'text', 'content', 'message', 'body'])
       const gapSec = args.reason_delay_sec === undefined ? 5 : Math.max(0, Math.min(Number(args.reason_delay_sec) || 0, 60))
       const orderWarn = orderWarning(toId)
       let ids = []
@@ -2010,7 +2022,7 @@ export function apply(ctx, config) {
     },
     async execute(args = {}) {
       const aweme = String(args.aweme_id || '').trim()
-      const text = String(args.text || '').trim()
+      const text = argText(args) || ''
       const replyTo = String(args.comment_id || '').trim()
       const rootCid = String(args.root_comment_id || '').trim()
       const mentionName = String(args.mention_name || '').trim()
