@@ -1168,7 +1168,7 @@ export function apply(ctx, config) {
    *    改异步后两个浏览器脚本可能真同时跑（抢同一个 chrome-profile / CDP）⇒ 这里排队。
    *    只排「真碰浏览器」的脚本；纯 HTTP 的（im-http / notice-read / session-guard / forward-pick）不排。
    */
-  const BROWSER_SCRIPTS = new Set(['im-send.mjs', 'im-sticker.mjs', 'im-image.mjs', 'card-share.mjs', 'qr-login.mjs', 'comment-mention-ui.mjs', 'comment-api.mjs'])
+  const BROWSER_SCRIPTS = new Set(['im-send.mjs', 'im-sticker.mjs', 'im-image.mjs', 'card-share.mjs', 'qr-login.mjs', 'comment-mention-ui.mjs', 'comment-api.mjs', 'notice-read-ui.mjs'])
   const scriptLocks = new Map()
   const withScriptLock = (script, fn) => {
     if (!BROWSER_SCRIPTS.has(script)) return fn()
@@ -2210,9 +2210,23 @@ export function apply(ctx, config) {
    */
   const readAtMe = async (args = {}) => {
     if (!hasCredential(stateDir)) return { ok: false, error: '还没登录', hint: '先在设置页扫码登录' }
-    const r = await runPy('notice-read.py', ['--raw'], { timeout: 150_000 })
-    const j = pickJson(r.stdout)
-    if (r.status !== 0 || j?.ok !== true) return { ok: false, error: String(j?.error || '没读到通知'), stderr: String(r.stderr || '').slice(0, 300) }
+    let j = null
+    try {
+      const r = await runPy('notice-read.py', ['--raw'], { timeout: 150_000 })
+      j = pickJson(r.stdout)
+      const pyStatus8 = r.status === 0 && j?.ok === true && Array.isArray(j?.warnings) && j.warnings.some((w) => String(w).includes('status_code=8'))
+      if (!(r.status === 0 && j?.ok === true) || pyStatus8) j = null
+    } catch { j = null }
+    // ⭐ 2026-12-04：切号后 py 自养签名器对新账号 status_code=8（Cookie 不被信任），
+    //    改用真实浏览器（9337）内页官方 X-Bogus 签名读同一接口。
+    if (!j) {
+      try {
+        const r2 = await runNodeTool('notice-read-ui.mjs', ['--raw'], { timeout: 180_000 })
+        const j2 = pickJson(r2.stdout)
+        if (r2.status === 0 && j2?.ok === true) j = j2
+      } catch { /* 浏览器通道也失败则按未读到处理 */ }
+    }
+    if (!j) return { ok: false, error: '没读到通知（HTTP 快路径 status8，浏览器兜底也失败）', stderr: '' }
     const items = Array.isArray(j.items) ? j.items : []
     /**
      * ⭐ 两类都算"有人在跟我说话"：

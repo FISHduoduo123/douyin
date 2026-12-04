@@ -316,8 +316,16 @@ const TOOLS = [
       const argv = [join(ROOT, 'tools', 'notice-read.py')]
       if (args?.raw) argv.push('--raw')
       const r = run(venvPython(), argv, 150_000)
-      const j = pickJson(r.stdout)
-      if (!j) return pyFail(r, '没读到通知')
+      let j = pickJson(r.stdout)
+      // ⭐ 2026-12-04：py 签名器对新账号 status8 ⇒ 浏览器官方签名兜底。
+      //    注意 py 在 status8 时仍可能 ok:true 但 items 空、warnings 带 status_code=8，需按 warnings 判。
+      const pyStatus8 = Array.isArray(j?.warnings) && j.warnings.some((w) => String(w).includes('status_code=8'))
+      if (!j || j.ok !== true || pyStatus8) {
+        const r2 = runNode('notice-read-ui.mjs', args?.raw ? ['--raw'] : [], 180_000)
+        const j2 = pickJson(r2.stdout)
+        if (j2 && j2.ok === true) j = j2
+      }
+      if (!j) return pyFail(r, '没读到通知（HTTP 快路径 status8，浏览器兜底也失败）')
       return j
     },
   },
@@ -621,8 +629,16 @@ const TOOLS = [
       if (bad) return bad
       const argv = [join(ROOT, 'tools', 'notice-read.py'), '--raw']
       const r = run(venvPython(), argv, 150_000)
-      const j = pickJson(r.stdout)
-      if (!j) return pyFail(r, '没读到通知')
+      let j = pickJson(r.stdout)
+      // ⭐ 2026-12-04：py 自养签名器对新账号 status8（Cookie 不被信任；ok 仍 true 但 warnings 带 status_code=8）
+      //    ⇒ 兜底走真实浏览器（9337）内页官方 X-Bogus 签名读同一接口。
+      const pyStatus8 = Array.isArray(j?.warnings) && j.warnings.some((w) => String(w).includes('status_code=8'))
+      if (!j || j.ok !== true || pyStatus8) {
+        const r2 = runNode('notice-read-ui.mjs', ['--raw'], 180_000)
+        const j2 = pickJson(r2.stdout)
+        if (j2 && j2.ok === true) j = j2
+        if (!j || j.ok !== true) return pyFail(r, '没读到通知（HTTP 快路径 status8，浏览器兜底也失败）')
+      }
       const ats = (Array.isArray(j.items) ? j.items : []).filter((x) => x && (x.type === 45 || x.type === 46))
       const limit = Math.max(1, Math.min(Number(args?.limit) || 10, 30))
       return {
