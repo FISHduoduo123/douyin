@@ -101,3 +101,24 @@ cd "C:/Users/FISHduoduo/.dsh/profiles/desktop/node_modules/dsh-douyin-scroll"
 DOUYIN_HOME="C:/Users/FISHduoduo/.dsh/douyin-duty" node tools/im-sticker.mjs --to-id "MS4wLjABAAAA5492ugHDMkT_03n0IPstv4QHsCld-3PKvG-rb25bsn0" --query "开心" --dry
 DOUYIN_HOME="C:/Users/FISHduoduo/.dsh/douyin-duty" node tools/im-image.mjs --to-id "MS4wLjABAAAA5492ugHDMkT_03n0IPstv4QHsCld-3PKvG-rb25bsn0" --file "C:/Users/FISHduoduo/.dsh/profiles/desktop/node_modules/dsh-meme/memes/dafeiyu-001/memes/happy/deyi.jpg" --dry
 ```
+## 五、真实 Edge 守护（9337）
+
+> 抖音网页版视频页/分享面板会对"全新/打过标的浏览器指纹"弹滑动验证码。解法是让插件复用**你真实 Edge 的默认资料档**（可信指纹），并常驻一个调试端口给插件用。
+
+- 脚本：`edge/edge-watchdog.ps1`（已注册为计划任务 **DouyinEdgeWatchdog**，登录时自启、崩溃后自动重拉，每 20 秒探活一次 `http://127.0.0.1:9337/json/version`）。
+- 手动安装（换机/重装后）：
+
+```powershell
+# 1) 把脚本放到 C:\\Users\\<你>\.dsh\douyin-duty\edge-watchdog.ps1
+# 2) 注册计划任务（登录自启）
+$ps = 'C:\Users\<你>\.dsh\douyin-duty\edge-watchdog.ps1'
+$arg = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $ps + '"'
+Register-ScheduledTask -TaskName DouyinEdgeWatchdog -Force `
+  -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg) `
+  -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME) `
+  -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1))
+Start-ScheduledTask -TaskName DouyinEdgeWatchdog
+```
+
+- 注意：这台 Edge 是用户真实浏览器，**不要关**；关掉后守护会在 20 秒内重拉，但如果用户自己另开的 Edge 占着同一资料档，守护会等到它关闭才成功。
+- 插件侧只需 `runtime.json` 里 `cdpPort:9337`（本仓库不含该文件，它在 `~/.dsh/douyin-duty/runtime.json`）。
