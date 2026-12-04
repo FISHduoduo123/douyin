@@ -25,6 +25,7 @@ plugin-patches/
 │       ├── im-image.mjs       dsh-meme 图库图片发送器（新增）
 │       ├── im-http.py         HTTP 快路径读取
 │       ├── comment-mention-ui.mjs  评论区真 @
+│       ├── comment-api.mjs         作品页打不开时改用首页官方签名(frontierSign)直发评论/回复
 │       ├── card-share.mjs     分享卡片
 │       └── mcp-server.mjs     标准 MCP server（加 douyin_send_image 工具：发给好友表情包图片/抖音自带表情，宿主侧发无需 shell）
 └── home/                     ← 家目录（DOUYIN_HOME）文件（一般不会被升级覆盖）

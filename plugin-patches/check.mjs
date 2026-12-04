@@ -28,6 +28,7 @@ const PATCHES = [
   { rel: join('tools', 'im-http.py'), note: '--peer-uid 跳过被风控的 profile/other 反查' },
   { rel: join('tools', 'notice-read-ui.mjs'), note: '通知阅读（新文件，浏览器官方签名读 /aweme/v1/web/notice/，给 py status8 兜底，按 nid 去重）' },
   { rel: join('tools', 'mcp-server.mjs'), note: 'douyin_at_me/douyin_notices 在 py notice-read status8 时兜底到浏览器通道' },
+  { rel: join('tools', 'comment-api.mjs'), note: '作品页不可用（验证码等）时改用首页官方签名(frontierSign)直发 comment/publish，不再依赖作品页' },
   { rel: join('tools', 'comment-mention-ui.mjs'), note: '@ 弹层行改 mousedown/mouseup/click 三件套 + mention token 校验（插不进就中止不发纯文本 @）' },
   { rel: join('tools', 'card-share.mjs'), note: '分享按钮改页面内三件套点击 + 回读开目标会话核对 awe=800 且 item===aweme_id，sent 不再硬编码 true' },
   { rel: join('tools', 'mcp-server.mjs'), note: '加 douyin_send_image MCP 工具（source=pack 图库图片 / sticker 抖音自带表情，宿主侧发、无需 shell；值班小鱼发图走它不自己开终端）' },
